@@ -16,6 +16,8 @@ class Car:
     cop_bias_rear: float # fraction
     air_density: float   # kg/m^3
     lltd_rear: float     # fraction
+    lltd_min: float      # fraction
+    lltd_max: float      # fraction
 
 
 nominal_car = Car(
@@ -29,6 +31,8 @@ nominal_car = Car(
     cop_bias_rear=0.55,
     air_density=1.225,
     lltd_rear=0.55,
+    lltd_min=0.45,
+    lltd_max=0.65,
 )
 
 loads_car = Car(
@@ -36,12 +40,14 @@ loads_car = Car(
     driver_mass=90.0,
     trackwidth=1.24,
     wheelbase=1.535,
-    cg_height=0.307,
+    cg_height=0.309,
     cg_bias_rear=0.52,
     cla=3.6,
     cop_bias_rear=0.55,
     air_density=1.225,
     lltd_rear=0.55,
+    lltd_min=0.45,
+    lltd_max=0.65,
 )
 
 
@@ -155,12 +161,12 @@ def calc_corner_weights(car: Car, velocity: float, ax_g: float, ay_g: float,
     return corners
 
 
-def fz_sweep(car, velocity, ax_min, ax_max, ay_max,
-             lltd_min, lltd_max, n_steps, n_lltd):
+def fz_sweep(car, velocity, ax_min, ax_max, ay_max, n_steps, n_lltd):
     """
     Sweep corner loads along the g-g ellipse boundary.
     ay is assumed symmetric; the positive half-ellipse (θ: 0 → π) is swept.
     ax limits may differ for braking vs acceleration.
+    LLTD range is taken from car.lltd_min / car.lltd_max.
 
     Returns:
         ax_pts:     1D array of ax values along the ellipse [g]
@@ -174,7 +180,7 @@ def fz_sweep(car, velocity, ax_min, ax_max, ay_max,
                           ax_max * np.cos(theta),
                           abs(ax_min) * np.cos(theta))
     ay_pts     = ay_max * np.sin(theta)
-    lltd_range = np.linspace(lltd_min, lltd_max, n_lltd)
+    lltd_range = np.linspace(car.lltd_min, car.lltd_max, n_lltd)
 
     loads = {c: np.zeros((n_lltd, n_steps)) for c in ("FL", "FR", "RL", "RR")}
 
@@ -343,9 +349,7 @@ if __name__ == "__main__":
     VELOCITY = 30.0   # m/s
     AX_MIN   = -2.0   # g  (negative = acceleration)
     AX_MAX   = +1.2   # g  (positive = braking)
-    AY_MAX   = +2.1   # g  (ay assumed symmetric; half-ellipse 0 → AY_MAX swept)
-    LLTD_MIN = 0.35
-    LLTD_MAX = 0.65
+    AY_MAX   = +2.15   # g  (ay assumed symmetric; half-ellipse 0 → AY_MAX swept)
     N_STEPS  = 20     # points along the ellipse boundary
     N_LLTD   = 5      # number of LLTD steps
     # ────────────────────────────────────────────────────────────────────────
@@ -359,12 +363,12 @@ if __name__ == "__main__":
     ax_pts, ay_pts, lltd_range, loads = fz_sweep(
         CAR, VELOCITY,
         AX_MIN, AX_MAX, AY_MAX,
-        LLTD_MIN, LLTD_MAX, N_STEPS, N_LLTD,
+        N_STEPS, N_LLTD,
     )
 
     # Summary
     print(f"Sweep: v={VELOCITY} m/s  ax=[{AX_MIN},{AX_MAX}] g  ay=[0,{AY_MAX}] g"
-          f"  LLTD=[{LLTD_MIN},{LLTD_MAX}]  steps={N_STEPS}  lltd_steps={N_LLTD}")
+          f"  LLTD=[{CAR.lltd_min},{CAR.lltd_max}]  steps={N_STEPS}  lltd_steps={N_LLTD}")
     print_peak_loads(ax_pts, ay_pts, lltd_range, loads)
 
     peak_bd = get_peak_breakdown(CAR, VELOCITY, ax_pts, ay_pts, lltd_range, loads)
@@ -372,7 +376,7 @@ if __name__ == "__main__":
 
     _ellipse_fig(
         ax_pts, ay_pts, lltd_range, loads,
-        f"Tire Fz Envelope ({CAR_LABEL})  |  v={VELOCITY} m/s  LLTD=[{LLTD_MIN},{LLTD_MAX}]",
+        f"Tire Fz Envelope ({CAR_LABEL})  |  v={VELOCITY} m/s  LLTD=[{CAR.lltd_min},{CAR.lltd_max}]",
     )
     plot_peak_breakdown(peak_bd)
 
