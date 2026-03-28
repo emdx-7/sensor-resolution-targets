@@ -345,18 +345,27 @@ def _ellipse_fig(ax_pts, ay_pts, lltd_range, loads, suptitle):
 
 
 if __name__ == "__main__":
+    from accel_limits import find_max_lateral, find_max_longitudinal
+
     # ── Tunable parameters ──────────────────────────────────────────────────
-    VELOCITY = 30.0   # m/s
-    AX_MIN   = -2.0   # g  (negative = acceleration)
-    AX_MAX   = +1.2   # g  (positive = braking)
-    AY_MAX   = +2.15   # g  (ay assumed symmetric; half-ellipse 0 → AY_MAX swept)
-    N_STEPS  = 20     # points along the ellipse boundary
-    N_LLTD   = 5      # number of LLTD steps
+    CAR      = nominal_car
+    VELOCITY = 30.0  # m/s
+    N_STEPS  = 20    # points along the ellipse boundary
+    N_LLTD   = 5     # number of LLTD steps
     # ────────────────────────────────────────────────────────────────────────
 
-    CAR        = loads_car
-    CAR_LABEL  = "loads_car"
+    CAR_LABEL = "nominal_car"
     print_car_summary(CAR, CAR_LABEL)
+    print()
+
+    # Derive ax/ay limits from tyre model at nominal LLTD
+    AY_MAX = find_max_lateral(CAR, VELOCITY)
+    AX_MAX = find_max_longitudinal(CAR, VELOCITY, direction="brake")
+    AX_MIN = -find_max_longitudinal(CAR, VELOCITY, direction="accel")
+    print(f"Friction limits at v={VELOCITY} m/s  (LLTD={CAR.lltd_rear}):")
+    print(f"  AY_MAX = {AY_MAX:+.3f} g")
+    print(f"  AX_MAX = {AX_MAX:+.3f} g  (braking)")
+    print(f"  AX_MIN = {AX_MIN:+.3f} g  (acceleration)")
     print()
 
     # Run the sweep
@@ -367,7 +376,7 @@ if __name__ == "__main__":
     )
 
     # Summary
-    print(f"Sweep: v={VELOCITY} m/s  ax=[{AX_MIN},{AX_MAX}] g  ay=[0,{AY_MAX}] g"
+    print(f"Sweep: v={VELOCITY} m/s  ax=[{AX_MIN:.3f},{AX_MAX:.3f}] g  ay=[0,{AY_MAX:.3f}] g"
           f"  LLTD=[{CAR.lltd_min},{CAR.lltd_max}]  steps={N_STEPS}  lltd_steps={N_LLTD}")
     print_peak_loads(ax_pts, ay_pts, lltd_range, loads)
 
@@ -376,7 +385,8 @@ if __name__ == "__main__":
 
     _ellipse_fig(
         ax_pts, ay_pts, lltd_range, loads,
-        f"Tire Fz Envelope ({CAR_LABEL})  |  v={VELOCITY} m/s  LLTD=[{CAR.lltd_min},{CAR.lltd_max}]",
+        f"Tire Fz Envelope ({CAR_LABEL})  |  v={VELOCITY} m/s  LLTD=[{CAR.lltd_min},{CAR.lltd_max}]"
+        f"  ax=[{AX_MIN:.2f},{AX_MAX:.2f}] g  ay=[0,{AY_MAX:.2f}] g",
     )
     plot_peak_breakdown(peak_bd)
 
